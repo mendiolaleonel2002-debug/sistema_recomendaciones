@@ -23,6 +23,7 @@ from difflib import get_close_matches
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 MOVIES_PATH = os.path.join(DATA_DIR, "movies_metadata.csv")
 KEYWORDS_PATH = os.path.join(DATA_DIR, "keywords.csv")
+CREDITS_PATH = os.path.join(DATA_DIR, "credits.csv")
 
 
 # =============================================================================
@@ -54,6 +55,32 @@ def parse_json_column(value):
     return []
 
 
+def parse_object_list(value):
+    """Convierte una lista serializada de objetos en una lista de diccionarios."""
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    if pd.isna(value) or not isinstance(value, str):
+        return []
+    try:
+        parsed = ast.literal_eval(value)
+        return [item for item in parsed if isinstance(item, dict)] if isinstance(parsed, list) else []
+    except (ValueError, SyntaxError):
+        return []
+
+
+def get_director(crew):
+    """Extrae el primer director de una lista de miembros del equipo."""
+    for member in crew:
+        if member.get("job") == "Director":
+            return member.get("name", "")
+    return ""
+
+
+def get_top_names(items, limit=3):
+    """Extrae, respetando el orden original, los primeros nombres de una lista."""
+    return [item["name"] for item in items if item.get("name")][:limit]
+
+
 def safe_int(value):
     """
     Convierte un valor a entero de forma segura.
@@ -69,7 +96,7 @@ def safe_int(value):
 # Carga y limpieza de datos
 # =============================================================================
 
-def load_and_clean_data(include_keywords=True):
+def load_and_clean_data(include_keywords=True, include_credits=False):
     """
     Carga y limpia los datasets de películas y keywords.
 
@@ -82,6 +109,7 @@ def load_and_clean_data(include_keywords=True):
 
     Parámetros:
         include_keywords (bool): Si True, hace merge con keywords.csv
+        include_credits (bool): Si True, incorpora top 3 del elenco y director.
 
     Retorna:
         pd.DataFrame: DataFrame limpio listo para análisis
@@ -135,6 +163,28 @@ def load_and_clean_data(include_keywords=True):
     else:
         movies["keywords_list"] = [[] for _ in range(len(movies))]
 
+    # --- Merge opcional con elenco y equipo ---
+    if include_credits:
+        if not os.path.exists(CREDITS_PATH):
+            raise FileNotFoundError(
+                f"Falta {CREDITS_PATH}. Descarga credits.csv de The Movies Dataset."
+            )
+        print("🎭 Mergeando con credits.csv...")
+        credits = pd.read_csv(CREDITS_PATH)
+        credits["id"] = credits["id"].apply(safe_int)
+        credits = credits.dropna(subset=["id"])
+        credits["id"] = credits["id"].astype(int)
+        credits["cast_list"] = credits["cast"].apply(parse_object_list).apply(get_top_names)
+        credits["director"] = credits["crew"].apply(parse_object_list).apply(get_director)
+        movies = movies.merge(credits[["id", "cast_list", "director"]], on="id", how="left")
+        movies["cast_list"] = movies["cast_list"].apply(
+            lambda x: x if isinstance(x, list) else []
+        )
+        movies["director"] = movies["director"].fillna("")
+    else:
+        movies["cast_list"] = [[] for _ in range(len(movies))]
+        movies["director"] = ""
+
     # --- Eliminar duplicados por id ---
     movies = movies.drop_duplicates(subset=["id"], keep="first")
 
@@ -187,6 +237,8 @@ def create_soup(row):
     para usar como entrada del vectorizador en content-based filtering.
 
     La sopa combina:
+    - Los tres actores principales
+    - Director (repetido para darle mayor peso)
     - Keywords (repetidas para darles más peso)
     - Géneros
     - Overview (sinopsis)
@@ -206,11 +258,15 @@ def create_soup(row):
     # Preparar géneros (sin espacios internos)
     genres = " ".join([g.lower().replace(" ", "") for g in row["genres_list"]])
 
+    # Los nombres compuestos se conservan como un token: "Johnny Depp" -> "johnnydepp"
+    cast = " ".join([name.lower().replace(" ", "") for name in row.get("cast_list", [])])
+    director = str(row.get("director", "")).lower().replace(" ", "")
+
     # Overview limpio
     overview = row["overview"].lower() if isinstance(row["overview"], str) else ""
 
     # Concatenar todo (keywords repetidos para mayor peso)
-    return f"{keywords} {keywords} {genres} {genres} {overview}"
+    return f"{keywords} {keywords} {cast} {director} {director} {director} {genres} {genres} {overview}"
 
 
 # =============================================================================
