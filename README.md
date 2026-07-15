@@ -7,9 +7,9 @@ Sistema de recomendación progresivo que cubre fundamentos, filtrado basado en c
 | Módulo | Archivo | Descripción |
 |--------|---------|-------------|
 | Utilidades | `utils.py` | Carga de datos, limpieza, funciones compartidas |
-| Fundamentos | `01_fundamentos.py` | Teoría de recsys, EDA, recomendador por popularidad (WR/IMDB) |
-| Content-Based | `02_content_based.py` | TF-IDF, metadata soup, similitud coseno, filtros avanzados |
-| NLP | `03_nlp_tecnicas.py` | Tokenización, stemming, lematización, BoW vs TF-IDF, wordclouds |
+| Fundamentos | `01_fundamentos.ipynb` | Teoría de recsys, EDA, recomendador por popularidad (WR/IMDB) |
+| Content-Based | `02_content_based.ipynb` | TF-IDF, metadata soup, similitud coseno, filtros avanzados |
+| NLP | `03_nlp_tecnicas.ipynb` | Tokenización, stemming, lematización, BoW vs TF-IDF, wordclouds |
 
 ## 📂 Estructura
 
@@ -17,12 +17,13 @@ Sistema de recomendación progresivo que cubre fundamentos, filtrado basado en c
 sistema_recomendaciones/
 ├── data/
 │   ├── movies_metadata.csv   # ~45K películas (título, sinopsis, géneros, ratings...)
-│   └── keywords.csv          # ~46K entradas de keywords por película
+│   ├── keywords.csv          # ~46K entradas de keywords por película
+│   └── credits.csv           # Opcional: elenco y equipo (descarga separada)
 ├── output/                   # Gráficas y visualizaciones generadas
 ├── utils.py                  # Funciones utilitarias compartidas
-├── 01_fundamentos.py         # Módulo 1: Fundamentos
-├── 02_content_based.py       # Módulo 2: Content-Based Filtering
-├── 03_nlp_tecnicas.py        # Módulo 3: Técnicas de NLP
+├── 01_fundamentos.ipynb      # Módulo 1: Fundamentos
+├── 02_content_based.ipynb    # Módulo 2: Content-Based Filtering
+├── 03_nlp_tecnicas.ipynb     # Módulo 3: Técnicas de NLP
 ├── requirements.txt          # Dependencias
 └── README.md                 # Este archivo
 ```
@@ -40,6 +41,12 @@ pip install -r requirements.txt
 # Descargar datos de NLTK (necesario para el módulo 03)
 python -c "import nltk; nltk.download('punkt_tab'); nltk.download('stopwords'); nltk.download('wordnet')"
 ```
+
+Para enriquecer la *metadata soup* con los tres actores principales y el
+director, descarga `credits.csv` desde
+[The Movies Dataset](https://www.kaggle.com/datasets/rounakbanik/the-movies-dataset)
+y colócalo dentro de `data/`. El notebook también funciona sin este archivo,
+usando sinopsis, géneros y palabras clave.
 
 ## ▶️ Ejecución
 
